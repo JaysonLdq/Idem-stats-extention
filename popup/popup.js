@@ -1,6 +1,4 @@
 // Popup : routing 3 vues (login → match → running), persistance via chrome.storage.
-// F1 livre les vues login + skeleton. Les features suivantes brancheront la calibration,
-// la capture et l'envoi.
 
 import { get, set, remove, KEYS } from './storage.js';
 import { api } from './api.js';
@@ -23,14 +21,12 @@ async function refreshHeader() {
 }
 
 async function bootstrap() {
-  // API par défaut
   const apiBase = await get(KEYS.apiBase, 'http://localhost:3000');
   $('api-base').value = apiBase;
 
   const token = await get(KEYS.token);
   if (!token) { show('login'); return; }
 
-  // session ?
   try {
     const me = await api.me();
     await set(KEYS.pseudo, me.pseudo);
@@ -40,7 +36,6 @@ async function bootstrap() {
   }
   refreshHeader();
 
-  // route
   const matchId = await get(KEYS.matchId);
   if (matchId) {
     await renderRunning();
@@ -128,7 +123,7 @@ $('btn-logout').addEventListener('click', async () => {
   show('login');
 });
 
-// ── running (les actions des branches suivantes vont s'y greffer) ──
+// ── running ──
 async function renderRunning() {
   const matchId = await get(KEYS.matchId);
   if (!matchId) return;
@@ -163,17 +158,53 @@ $('btn-calibrate').addEventListener('click', async () => {
   window.close();
 });
 
-// Démarrer la détection : disponible en F3 (capture + template matching).
+// Démarrer la détection : la boucle de capture/classification tourne dans le service worker.
 $('btn-start').addEventListener('click', async () => {
-  const cal = await get(KEYS.calibration);
-  if (!cal) { $('run-info').textContent = 'Calibre d\'abord les zones.'; return; }
-  $('run-info').textContent = 'Détection : disponible en F3 (capture + template matching).';
+  $('run-info').textContent = 'Démarrage…';
+  const res = await chrome.runtime.sendMessage({ type: 'detection:start' });
+  if (!res?.ok) {
+    $('run-info').textContent = res?.error === 'not_calibrated'
+      ? 'Calibre d\'abord les zones.'
+      : res?.error === 'templates_incomplete'
+        ? 'Apprends d\'abord les 12 chiffres (0..5 × 2 couleurs).'
+        : 'Erreur : ' + (res?.error || 'inconnue');
+    return;
+  }
+  $('run-info').textContent = 'Détection active. Le score se mettra à jour automatiquement.';
+  $('btn-stop').classList.remove('hidden');
+  $('btn-start').classList.add('hidden');
 });
 
-// remonte au popup quand la calibration vient d'être sauvegardée (utile si la page reste ouverte)
+$('btn-stop').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ type: 'detection:stop' });
+  $('run-info').textContent = 'Détection arrêtée.';
+  $('btn-stop').classList.add('hidden');
+  $('btn-start').classList.remove('hidden');
+});
+
+// Apprentissage d'un chiffre 0..5 pour rouge/bleu — capture la zone telle qu'affichée à l'instant t.
+$('btn-learn').addEventListener('click', async () => {
+  const color = $('learn-color').value;
+  const digit = Number($('learn-digit').value);
+  $('learn-status').textContent = 'Capture…';
+  const res = await chrome.runtime.sendMessage({ type: 'templates:learn', color, digit });
+  if (!res?.ok) {
+    $('learn-status').textContent = 'Erreur : ' + (res?.error || 'inconnue');
+    return;
+  }
+  const st = await chrome.runtime.sendMessage({ type: 'templates:status' });
+  const remaining = (st.okRed ? 0 : 6) + (st.okBlue ? 0 : 6);
+  $('learn-status').textContent = `Appris ${color}=${digit}. Templates manquants : ${remaining}`;
+});
+
+// remonte au popup quand la calibration vient d'être sauvegardée + score live
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'calibration:saved') {
-    $('run-info').textContent = 'Zones calibrées. Tu peux démarrer la détection.';
+    $('run-info').textContent = 'Zones calibrées. Apprends les chiffres puis démarre la détection.';
+  }
+  if (msg?.type === 'detection:score') {
+    $('score-p1').textContent = msg.red;
+    $('score-p2').textContent = msg.blue;
   }
 });
 
