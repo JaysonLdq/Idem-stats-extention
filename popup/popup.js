@@ -150,12 +150,31 @@ $('btn-change-match').addEventListener('click', async () => {
   show('match');
 });
 
-// placeholders — branchés dans les features suivantes
-$('btn-calibrate').addEventListener('click', () => {
-  $('run-info').textContent = 'Calibration : disponible en F3 (zones).';
+// Calibration : ouvre une page interne avec la capture de l'onglet actif et 2 rectangles à tracer.
+$('btn-calibrate').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id) { $('run-info').textContent = 'Aucun onglet actif.'; return; }
+  if (!tab.url?.includes('crazygames.com')) {
+    $('run-info').textContent = 'Ouvre Basket Random sur CrazyGames d\'abord.';
+    return;
+  }
+  const url = chrome.runtime.getURL('calibrate/calibrate.html') + '?tabId=' + tab.id;
+  await chrome.tabs.create({ url });
+  window.close();
 });
-$('btn-start').addEventListener('click', () => {
-  $('run-info').textContent = 'Capture : disponible en F4 (template matching).';
+
+// Démarrer la détection : disponible en F3 (capture + template matching).
+$('btn-start').addEventListener('click', async () => {
+  const cal = await get(KEYS.calibration);
+  if (!cal) { $('run-info').textContent = 'Calibre d\'abord les zones.'; return; }
+  $('run-info').textContent = 'Détection : disponible en F3 (capture + template matching).';
+});
+
+// remonte au popup quand la calibration vient d'être sauvegardée (utile si la page reste ouverte)
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'calibration:saved') {
+    $('run-info').textContent = 'Zones calibrées. Tu peux démarrer la détection.';
+  }
 });
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
