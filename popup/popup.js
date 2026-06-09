@@ -73,32 +73,62 @@ $('btn-login').addEventListener('click', async () => {
 async function renderMatchList() {
   $('match-error').textContent = '';
   const list = $('match-list');
-  list.innerHTML = '<li class="muted small" style="border:none;background:none;">Chargement…</li>';
+  // On nettoie sans innerHTML pour passer la validation Firefox (no dynamic innerHTML).
+  clear(list);
+  list.appendChild(makeStub('Chargement…'));
   try {
     const matches = await api.listMyMatches();
-    list.innerHTML = '';
+    clear(list);
     const usable = matches.filter((m) => m.status === 'active' || m.status === 'pending');
     if (usable.length === 0) {
-      list.innerHTML = '<li class="muted small" style="border:none;background:none;">Aucun match actif. Crée-en un dans la web app ou rejoins-en un avec un code.</li>';
+      list.appendChild(makeStub('Aucun match actif. Crée-en un dans la web app ou rejoins-en un avec un code.'));
       return;
     }
     for (const m of usable) {
-      const li = document.createElement('li');
-      li.innerHTML = `
-        <span class="dot" style="background: ${m.status === 'active' ? 'var(--accent)' : 'var(--muted)'}"></span>
-        <span class="game">${escapeHtml(m.game)}</span>
-        <span class="meta">${m.status === 'pending' ? 'pending · ' + (m.code ?? '—') : `${m.scoreP1}–${m.scoreP2}`}</span>`;
-      li.addEventListener('click', async () => {
-        await set(KEYS.matchId, m.id);
-        await renderRunning();
-        show('running');
-      });
-      list.appendChild(li);
+      list.appendChild(makeMatchRow(m));
     }
   } catch (e) {
-    list.innerHTML = '';
+    clear(list);
     $('match-error').textContent = humanize(e);
   }
+}
+
+function clear(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function makeStub(text) {
+  const li = document.createElement('li');
+  li.className = 'muted small';
+  li.style.border = 'none';
+  li.style.background = 'none';
+  li.textContent = text;
+  return li;
+}
+
+// Construit une ligne <li> via DOM API (pas d'innerHTML — exigence Firefox AMO).
+function makeMatchRow(m) {
+  const li = document.createElement('li');
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.style.background = m.status === 'active' ? 'var(--accent)' : 'var(--muted)';
+  const game = document.createElement('span');
+  game.className = 'game';
+  game.textContent = m.game; // textContent → pas d'injection
+  const meta = document.createElement('span');
+  meta.className = 'meta';
+  meta.textContent = m.status === 'pending'
+    ? 'pending · ' + (m.code ?? '—')
+    : `${m.scoreP1}–${m.scoreP2}`;
+  li.appendChild(dot);
+  li.appendChild(game);
+  li.appendChild(meta);
+  li.addEventListener('click', async () => {
+    await set(KEYS.matchId, m.id);
+    await renderRunning();
+    show('running');
+  });
+  return li;
 }
 
 $('btn-refresh-matches').addEventListener('click', renderMatchList);
@@ -212,8 +242,6 @@ chrome.runtime.onMessage.addListener((msg) => {
     $('btn-start').classList.remove('hidden');
   }
 });
-
-function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function humanize(e) {
   if (!e || !e.message) return 'Erreur inconnue';
