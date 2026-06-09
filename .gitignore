@@ -1,7 +1,8 @@
 .DS_Store
+._*
 *.log
 dist/
-.zip
-.crx
+*.zip
+*.crx
 .vscode/
 .idea/
