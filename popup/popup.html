@@ -59,6 +59,25 @@
       </div>
       <p class="muted small" id="run-info">Calibration requise avant de démarrer.</p>
       <button id="btn-calibrate" class="btn ghost">Calibrer les zones</button>
+      <details class="learn">
+        <summary>Apprendre les chiffres (0..5)</summary>
+        <p class="muted small">Mets le jeu en pause sur un chiffre visible, choisis la couleur et le chiffre, puis clique <em>Apprendre</em>.</p>
+        <div class="learn-row">
+          <label>Couleur
+            <select id="learn-color">
+              <option value="red">Rouge (gauche)</option>
+              <option value="blue">Bleu (droite)</option>
+            </select>
+          </label>
+          <label>Chiffre
+            <select id="learn-digit">
+              <option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+            </select>
+          </label>
+          <button id="btn-learn" class="btn ghost small">Apprendre</button>
+        </div>
+        <p id="learn-status" class="muted small"></p>
+      </details>
       <button id="btn-start" class="btn accent">Démarrer la détection</button>
       <button id="btn-stop" class="btn danger hidden">Stop</button>
       <button id="btn-change-match" class="link">Changer de match</button>
