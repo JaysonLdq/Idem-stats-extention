@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Calibration — idem-stats</title>
+  <link rel="stylesheet" href="calibrate.css" />
+</head>
+<body>
+  <header>
+    <h1>Calibration des zones de score</h1>
+    <p class="muted">Trace un rectangle autour du chiffre <strong style="color:#FF6B57">rouge</strong> (gauche) puis du chiffre <strong style="color:#5B8CFF">bleu</strong> (droite). Mets le jeu en pause sur un chiffre visible avant d'ouvrir cette page.</p>
+    <div class="row">
+      <span class="step" id="step-label">1/2 — zone <strong style="color:#FF6B57">ROUGE</strong></span>
+      <button id="btn-redo" class="btn ghost">Recommencer</button>
+      <button id="btn-save" class="btn accent" disabled>Sauvegarder</button>
+    </div>
+  </header>
+  <div id="stage">
+    <img id="snap" alt="capture" />
+    <div id="box-red" class="box red hidden"></div>
+    <div id="box-blue" class="box blue hidden"></div>
+    <div id="drag" class="box drag hidden"></div>
+  </div>
+  <script type="module" src="calibrate.js"></script>
+</body>
+</html>
