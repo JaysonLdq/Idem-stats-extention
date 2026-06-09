@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>idem-stats</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="root">
+    <header class="head">
+      <div class="brand">
+        <span class="bars"><i class="b1"></i><i class="b2"></i><i class="b3"></i></span>
+        <span class="word">PODIUM</span>
+      </div>
+      <span class="who" id="who"></span>
+    </header>
+
+    <main id="view-login" class="view">
+      <h1>Connexion</h1>
+      <label>API
+        <input id="api-base" type="url" placeholder="http://localhost:3000" />
+      </label>
+      <label>Pseudo
+        <input id="pseudo" type="text" placeholder="tom" />
+      </label>
+      <label>Mot de passe
+        <input id="password" type="password" placeholder="••••••••" />
+      </label>
+      <button id="btn-login" class="btn accent">Se connecter</button>
+      <p id="login-error" class="err"></p>
+    </main>
+
+    <main id="view-match" class="view hidden">
+      <h1>Match à suivre</h1>
+      <p class="muted small">Sélectionne un match actif ou rejoins-en un avec un code.</p>
+      <button id="btn-refresh-matches" class="btn ghost small">Rafraîchir</button>
+      <ul id="match-list"></ul>
+      <div class="sep">— ou —</div>
+      <label>Code
+        <input id="code-input" type="text" placeholder="ABCD12" maxlength="8" />
+      </label>
+      <button id="btn-join" class="btn ghost">Rejoindre par code</button>
+      <p id="match-error" class="err"></p>
+      <button id="btn-logout" class="link">Se déconnecter</button>
+    </main>
+
+    <main id="view-running" class="view hidden">
+      <h1>Match en suivi</h1>
+      <div class="score">
+        <div class="side red">
+          <div class="label">P1 (rouge)</div>
+          <div class="num" id="score-p1">0</div>
+        </div>
+        <div class="dash">–</div>
+        <div class="side blue">
+          <div class="label">P2 (bleu)</div>
+          <div class="num" id="score-p2">0</div>
+        </div>
+      </div>
+      <p class="muted small" id="run-info">Calibration requise avant de démarrer.</p>
+      <button id="btn-calibrate" class="btn ghost">Calibrer les zones</button>
+      <button id="btn-start" class="btn accent">Démarrer la détection</button>
+      <button id="btn-stop" class="btn danger hidden">Stop</button>
+      <button id="btn-change-match" class="link">Changer de match</button>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
