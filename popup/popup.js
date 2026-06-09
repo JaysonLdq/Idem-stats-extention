@@ -206,6 +206,11 @@ chrome.runtime.onMessage.addListener((msg) => {
     $('score-p1').textContent = msg.red;
     $('score-p2').textContent = msg.blue;
   }
+  if (msg?.type === 'detection:done') {
+    $('run-info').textContent = `Match terminé. Score final ${msg.red}–${msg.blue}. Le résultat est dans l'API.`;
+    $('btn-stop').classList.add('hidden');
+    $('btn-start').classList.remove('hidden');
+  }
 });
 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
