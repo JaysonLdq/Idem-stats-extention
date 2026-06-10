@@ -21,9 +21,11 @@
   "host_permissions": [
     "https://*.crazygames.com/*",
     "http://localhost:3000/*",
-    "http://*/*",
-    "https://*/*"
+    "http://10.0.2.2:3000/*",
+    "http://*.docker.localhost/*",
+    "https://*.docker.localhost/*"
   ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
