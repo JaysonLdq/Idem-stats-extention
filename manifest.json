@@ -17,7 +17,7 @@
     "scripts": ["background/service-worker.js"],
     "type": "module"
   },
-  "permissions": ["tabs", "storage", "scripting", "activeTab"],
+  "permissions": ["tabs", "storage", "scripting", "activeTab", "alarms"],
   "host_permissions": [
     "https://*.crazygames.com/*",
     "http://localhost:3000/*",
