@@ -7,8 +7,13 @@ import { api } from '../popup/api.js';
 
 const POLL_MS = 1500;
 const TARGET_SCORE = 5; // basket_random : premier à 5
+// Nom d'alarme partagé. chrome.alarms réveille le service worker périodiquement,
+// contrairement à setInterval qui meurt avec le worker (MV3 event-driven).
+const ALARM_NAME = 'idem.detection.tick';
+const ALARM_PERIOD_MIN = 1 / 60; // 1 seconde — le min raisonnable pour chrome.alarms
 
-let timer = null;
+// État restauré depuis storage à chaque démarrage du worker (qui peut être tué/relancé
+// à tout moment en MV3). Le storage est la source de vérité, pas les globales.
 let lastDetected = { red: -1, blue: -1 };
 let inflight = false;
 
@@ -22,13 +27,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg?.type === 'detection:stop') {
-    stopDetection('user');
-    sendResponse({ ok: true });
-    return;
+    stopDetection('user').then(() => sendResponse({ ok: true }));
+    return true;
   }
   if (msg?.type === 'detection:status') {
-    sendResponse({ ok: true, running: timer != null, lastDetected });
-    return;
+    isRunning().then((running) => sendResponse({ ok: true, running, lastDetected }));
+    return true;
   }
   if (msg?.type === 'templates:learn') {
     learnOnce(msg.color, msg.digit).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, error: String(e?.message || e) }));
@@ -39,6 +43,31 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 });
+
+// L'alarme réveille le worker même s'il était endormi. C'est elle qui tient
+// la boucle de scan, à la place de setInterval (qui mourrait avec le worker).
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM_NAME) tick().catch((e) => console.warn('[idem-stats] tick:', e));
+});
+
+// Quand le worker redémarre après avoir été tué, on récupère l'état "running"
+// depuis storage. Si une détection était en cours, on re-crée l'alarme.
+chrome.runtime.onStartup.addListener(restoreFromStorage);
+chrome.runtime.onInstalled.addListener(restoreFromStorage);
+
+async function restoreFromStorage() {
+  const obj = await chrome.storage.local.get(['idem.running', 'idem.lastDetected']);
+  if (obj['idem.lastDetected']) lastDetected = obj['idem.lastDetected'];
+  if (obj['idem.running'] === true) {
+    const existing = await chrome.alarms.get(ALARM_NAME);
+    if (!existing) chrome.alarms.create(ALARM_NAME, { periodInMinutes: ALARM_PERIOD_MIN });
+  }
+}
+
+async function isRunning() {
+  const a = await chrome.alarms.get(ALARM_NAME);
+  return !!a;
+}
 
 async function getCalibration() {
   const obj = await chrome.storage.local.get('idem.calibration');
@@ -51,7 +80,7 @@ async function getMatchId() {
 }
 
 async function startDetection() {
-  stopDetection('restart');
+  await stopDetection('restart');
   const cal = await getCalibration();
   if (!cal) throw new Error('not_calibrated');
   const matchId = await getMatchId();
@@ -60,12 +89,14 @@ async function startDetection() {
   if (!okRed || !okBlue) throw new Error('templates_incomplete');
   await chrome.storage.local.set({ 'idem.running': true });
   lastDetected = { red: -1, blue: -1 };
-  timer = setInterval(tick, POLL_MS);
+  chrome.alarms.create(ALARM_NAME, { periodInMinutes: ALARM_PERIOD_MIN });
+  // Premier tick immédiat — l'alarme commence à 1s, sinon on attend pour rien.
+  tick().catch(() => {});
 }
 
-function stopDetection(reason = 'unknown') {
-  if (timer) { clearInterval(timer); timer = null; }
-  chrome.storage.local.set({ 'idem.running': false, 'idem.stopReason': reason });
+async function stopDetection(reason = 'unknown') {
+  await chrome.alarms.clear(ALARM_NAME);
+  await chrome.storage.local.set({ 'idem.running': false, 'idem.stopReason': reason });
 }
 
 async function tick() {
@@ -73,9 +104,9 @@ async function tick() {
   inflight = true;
   try {
     const cal = await getCalibration();
-    if (!cal) return stopDetection('no_calibration');
+    if (!cal) { await stopDetection('no_calibration'); return; }
     const matchId = await getMatchId();
-    if (!matchId) return stopDetection('no_match');
+    if (!matchId) { await stopDetection('no_match'); return; }
 
     const bitmap = await captureAsBitmap();
     const redImg = cropToImageData(bitmap, cal.red, cal.captureW, cal.captureH);
@@ -106,8 +137,8 @@ async function tick() {
       await api.patchScore(matchId, red.digit, blue.digit);
     } catch (e) {
       // Si l'API renvoie 409 (match déjà terminé) ou 401 (token expiré), on stoppe proprement.
-      if (e?.status === 401) return stopDetection('unauthorized');
-      if (e?.status === 409) return stopDetection('match_closed');
+      if (e?.status === 401) { await stopDetection('unauthorized'); return; }
+      if (e?.status === 409) { await stopDetection('match_closed'); return; }
       console.warn('[idem-stats] patchScore failed:', e);
     }
 
@@ -115,7 +146,7 @@ async function tick() {
     // mais on appelle finish() en filet de sécurité et on stoppe.
     if (red.digit >= TARGET_SCORE || blue.digit >= TARGET_SCORE) {
       try { await api.finish(matchId); } catch { /* déjà fini côté serveur — ok */ }
-      stopDetection('match_finished');
+      await stopDetection('match_finished');
       chrome.runtime.sendMessage({
         type: 'detection:done',
         red: red.digit, blue: blue.digit,
